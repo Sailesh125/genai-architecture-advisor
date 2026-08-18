@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.bedrock_agentcore.yaml
+.agentcore/
+.DS_Store

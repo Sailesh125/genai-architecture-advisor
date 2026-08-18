@@ -1,0 +1,7 @@
+bedrock-agentcore>=0.1.0
+bedrock-agentcore-starter-toolkit>=0.1.0
+langgraph>=0.2.60
+langchain>=0.3.14
+langchain-aws>=0.2.10
+boto3>=1.35.90
+pydantic>=2.9

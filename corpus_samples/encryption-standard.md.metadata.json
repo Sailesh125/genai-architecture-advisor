@@ -1,0 +1,9 @@
+{
+  "metadataAttributes": {
+    "doc_type": "security_policy",
+    "source_name": "Data Encryption Standard",
+    "version": "3.2",
+    "effective_date": "2026-05-01",
+    "owner": "CPE"
+  }
+}
