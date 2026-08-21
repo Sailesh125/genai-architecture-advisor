@@ -1,0 +1,70 @@
+# Wiz-style cloud security controls (sample — modeled on Wiz Cloud
+# Configuration Rules). Consumed by the CPE Architecture Advisor via the
+# GitHub MCP server. Severity drives the advisor's auto-fix behavior:
+# critical/high violations block publish until fixed.
+
+controls:
+  - id: WIZ-001
+    name: S3 bucket publicly accessible
+    severity: critical
+    resource: aws_s3_bucket
+    rule: >
+      Bucket allows public read or write via ACL or bucket policy, or Block
+      Public Access is disabled.
+    remediation: >
+      Enable Block Public Access at bucket and account level; serve public
+      content via CloudFront with Origin Access Control.
+
+  - id: WIZ-002
+    name: Database not encrypted at rest with CMK
+    severity: high
+    resource: aws_rds_instance, aws_dynamodb_table
+    rule: >
+      Storage encryption disabled, or encryption uses an AWS-managed key in a
+      production account instead of a customer-managed KMS key.
+    remediation: >
+      Set storage_encrypted=true with a customer-managed KMS key with rotation
+      enabled.
+
+  - id: WIZ-003
+    name: Security group open to the world on management ports
+    severity: critical
+    resource: aws_security_group
+    rule: >
+      Ingress rule allows 0.0.0.0/0 or ::/0 on ports 22, 3389, or database
+      ports (3306, 5432, 1433, 27017).
+    remediation: >
+      Remove world-open ingress; use SSM Session Manager for admin access and
+      security-group references for service-to-service traffic.
+
+  - id: WIZ-004
+    name: EC2 instance without IMDSv2 enforced
+    severity: medium
+    resource: aws_ec2_instance
+    rule: HttpTokens is not "required" (IMDSv1 allowed).
+    remediation: Set metadata options http_tokens=required (IMDSv2 only).
+
+  - id: WIZ-005
+    name: CloudFront/ALB without TLS 1.2 minimum
+    severity: high
+    resource: aws_cloudfront_distribution, aws_lb_listener
+    rule: >
+      Viewer/listener security policy allows TLS < 1.2 or plain HTTP without
+      redirect.
+    remediation: >
+      Enforce TLSv1.2_2021 (CloudFront) / ELBSecurityPolicy-TLS13-1-2 (ALB);
+      redirect HTTP to HTTPS.
+
+  - id: WIZ-006
+    name: Lambda function with wildcard IAM permissions
+    severity: high
+    resource: aws_lambda_function
+    rule: Execution role policy contains Action "*" or Resource "*" on data services.
+    remediation: Scope IAM actions and resources to the minimum the code uses.
+
+  - id: WIZ-007
+    name: Resource missing mandatory tags
+    severity: low
+    resource: "*"
+    rule: Missing any of the tags owner, cost-center, data-classification.
+    remediation: Add the three mandatory tags at stack level.
