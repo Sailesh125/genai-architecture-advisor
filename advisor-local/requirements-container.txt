@@ -1,0 +1,8 @@
+langgraph>=0.2.60
+langchain>=0.3.14
+langchain-aws>=0.2.10
+langchain-mcp-adapters>=0.1.0
+mcp>=1.9
+boto3>=1.35.90
+bedrock-agentcore>=0.1.0
+aws-opentelemetry-distro>=0.10.0

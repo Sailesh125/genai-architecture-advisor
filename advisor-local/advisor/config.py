@@ -39,3 +39,25 @@ DISABLE_AWS_MCP = os.environ.get("DISABLE_AWS_MCP", "") == "1"
 LOCAL_POLICY_DIR = os.environ.get("LOCAL_POLICY_DIR", "")
 
 MAX_POLICY_FILES = int(os.environ.get("MAX_POLICY_FILES", "12"))
+
+# --- Cost controls (all safe to leave off locally) ---
+# DynamoDB table for run-result + compressed-controls caching (set by CDK).
+CACHE_TABLE = os.environ.get("CACHE_TABLE", "")
+# Compress policy docs with the fast model before prompting the big model.
+COMPRESS_CONTROLS = os.environ.get("COMPRESS_CONTROLS", "") == "1"
+# Bedrock prompt caching: cache-point after the big static system+controls
+# block so repeat calls within ~5 min pay ~10% for those tokens.
+PROMPT_CACHE = os.environ.get("PROMPT_CACHE", "") == "1"
+# Secrets Manager secret holding the GitHub PAT (deployed mode; local uses
+# the GITHUB_TOKEN env var directly).
+GITHUB_TOKEN_SECRET = os.environ.get("GITHUB_TOKEN_SECRET", "")
+
+if not GITHUB_TOKEN and GITHUB_TOKEN_SECRET:
+    try:
+        import boto3 as _boto3
+
+        GITHUB_TOKEN = _boto3.client(
+            "secretsmanager", region_name=AWS_REGION
+        ).get_secret_value(SecretId=GITHUB_TOKEN_SECRET)["SecretString"]
+    except Exception as _e:  # noqa: BLE001
+        print(f"[config] could not read GitHub token secret: {_e}")

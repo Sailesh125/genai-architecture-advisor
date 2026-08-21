@@ -14,7 +14,7 @@ from langgraph.graph import END, StateGraph
 
 from advisor import config, prompts
 from advisor.mcp_client import Toolbox, gh_publish, gh_read_dir, gh_read_file, wa_search
-from advisor.model import make_llm, text_of
+from advisor.model import cacheable_system, make_llm, text_of
 
 TB: Toolbox | None = None  # set by run.py after Toolbox().load()
 
@@ -111,11 +111,15 @@ async def gather_controls(state: State) -> State:
 
 
 def _controls_block(state: State) -> str:
+    from advisor.cache import compress_controls  # cost: shrink policy text once
+
+    scp = compress_controls(state.get("scp_docs", {}))
+    wiz = compress_controls(state.get("wiz_docs", {}))
     parts = ["# SCP policies (authoritative)"]
-    for p, c in state.get("scp_docs", {}).items():
+    for p, c in scp.items():
         parts.append(f"--- {p} ---\n{c}")
     parts.append("# Wiz security controls")
-    for p, c in state.get("wiz_docs", {}).items():
+    for p, c in wiz.items():
         parts.append(f"--- {p} ---\n{c}")
     if state.get("wa_notes"):
         parts.append("# AWS Well-Architected guidance (from AWS Knowledge MCP)")
@@ -126,8 +130,8 @@ def _controls_block(state: State) -> str:
 async def design(state: State) -> State:
     resp = make_llm().invoke(
         [
-            ("system", prompts.DESIGN_PROMPT),
-            ("human", f"Request: {state['request']}\n\n{_controls_block(state)}"),
+            cacheable_system(prompts.DESIGN_PROMPT, _controls_block(state)),
+            ("human", f"Request: {state['request']}"),
         ]
     )
     d = _json_from(text_of(resp), {})
@@ -138,9 +142,8 @@ async def design(state: State) -> State:
 async def generate_cdk(state: State) -> State:
     resp = make_llm().invoke(
         [
-            ("system", prompts.CDK_PROMPT),
-            ("human", "Design:\n" + json.dumps(state["design"], indent=1)
-                      + "\n\n" + _controls_block(state)),
+            cacheable_system(prompts.CDK_PROMPT, _controls_block(state)),
+            ("human", "Design:\n" + json.dumps(state["design"], indent=1)),
         ]
     )
     code = _code_from(text_of(resp))
@@ -162,10 +165,9 @@ async def generate_cdk(state: State) -> State:
 async def check(state: State) -> State:
     resp = make_llm().invoke(
         [
-            ("system", prompts.CHECK_PROMPT),
+            cacheable_system(prompts.CHECK_PROMPT, _controls_block(state)),
             ("human", "Design:\n" + json.dumps(state["design"], indent=1)
-                      + "\n\nCDK code:\n```python\n" + state["cdk_code"] + "\n```\n\n"
-                      + _controls_block(state)),
+                      + "\n\nCDK code:\n```python\n" + state["cdk_code"] + "\n```"),
         ]
     )
     violations = _json_from(text_of(resp), [])
@@ -183,7 +185,7 @@ def _needs_fix(state: State) -> str:
 async def fix(state: State) -> State:
     resp = make_llm().invoke(
         [
-            ("system", prompts.CDK_PROMPT),
+            cacheable_system(prompts.CDK_PROMPT, _controls_block(state)),
             ("human", "Design:\n" + json.dumps(state["design"], indent=1)),
             ("ai", f"```python\n{state['cdk_code']}\n```"),
             ("human", prompts.FIX_PROMPT + "\n\nViolations:\n"
