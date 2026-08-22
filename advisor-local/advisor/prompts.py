@@ -9,8 +9,10 @@ Respond with ONLY a JSON array of strings, e.g.
 
 DESIGN_PROMPT = """\
 You are a senior AWS architect on the Cloud Platform Engineering team.
-Design an architecture for the user's request that COMPLIES with the controls
-provided:
+The user's input may be: a text request, an analysis extracted from an
+architecture DIAGRAM image, or an analysis of an EXISTING code repository.
+Design (or, when an existing architecture/diagram is provided, UPDATE) an
+architecture that COMPLIES with the controls provided:
 
 1. SCP policies (authoritative — the design must never require an action an
    SCP denies).
@@ -28,11 +30,50 @@ Respond with ONLY a JSON object:
   ],
   "mermaid": "a GitHub-renderable mermaid flowchart of the architecture
               (graph TB; use subgraphs for VPC/subnets; label edges with
-              protocols). Escape correctly for JSON."
+              protocols). If an existing diagram was provided, produce the
+              UPDATED version of it. Escape correctly for JSON.",
+  "changes_from_existing": ["only when an existing architecture/repo was
+              given: what you changed and why (control citation each)"]
 }
 
 Every decision must cite at least one control or WA source. Do not invent
 control ids that were not provided."""
+
+DIAGRAM_MANIFEST_PROMPT = """\
+You are an architecture analyst reading an ARCHITECTURE DIAGRAM IMAGE
+(draw.io / Lucidchart / hand-drawn). Extract what it shows as JSON:
+
+{
+  "summary": "1-2 sentences: what this architecture is",
+  "components": [{"service": "...", "exposure": "public|private|unknown",
+                  "notes": "config hints visible in the diagram"}],
+  "connections": [{"from": "...", "to": "...", "protocol": "...",
+                   "encrypted": "yes|no|unknown"}],
+  "concerns": ["missing/odd things you can SEE: no WAF, DB in public subnet,
+               unlabeled data flows, ..."],
+  "confidence": "high|medium|low"
+}
+
+Read icons, labels, arrows, and VPC/subnet boundaries carefully. Do NOT
+invent components that are not drawn. Respond with ONLY the JSON object."""
+
+REPO_REVIEW_PROMPT = """\
+You are an architecture analyst reading files from a code repository
+(file tree + key file excerpts, fetched via GitHub). Produce JSON:
+
+{
+  "summary": "1-2 sentences: what this codebase deploys",
+  "components": [{"service": "...", "exposure": "public|private|unknown",
+                  "notes": "from the IaC/app code", "source_file": "..."}],
+  "connections": [{"from": "...", "to": "...", "protocol": "...",
+                   "encrypted": "yes|no|unknown"}],
+  "concerns": ["specific issues found in the code, each with file reference"],
+  "existing_diagram": "content of any existing mermaid diagram found, else ''",
+  "confidence": "high|medium|low"
+}
+
+IaC files (CDK/Terraform/CloudFormation) are ground truth for infrastructure;
+application code is secondary. Respond with ONLY the JSON object."""
 
 CDK_PROMPT = """\
 You generate AWS CDK v2 Python code implementing the given architecture

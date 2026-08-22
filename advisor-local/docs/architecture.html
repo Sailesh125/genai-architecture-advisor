@@ -1,0 +1,332 @@
+<title>Advisor Architecture</title>
+<style>
+  :root{
+    --bg:#ffffff; --fg:#16212e; --muted:#5c6b7a; --line:#c7d2dd;
+    --band:#f2f6fa; --band-line:#d8e3ec;
+    --accent:#0b6ea9;      /* control plane / checks */
+    --accent2:#7a4fb5;     /* agent pipeline */
+    --accent3:#1f8a5b;     /* outputs */
+    --warn:#b8560f;        /* observability + cost */
+    --code-bg:#f5f7fa;
+  }
+  :root:not([data-theme="light"]){ }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#12171d; --fg:#e6edf4; --muted:#9fb0c0; --line:#3b4a5a;
+      --band:#1a212a; --band-line:#2c3846;
+      --accent:#5cb3e6; --accent2:#b795e8; --accent3:#5cc994; --warn:#e8a15c;
+      --code-bg:#1a212a;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#12171d; --fg:#e6edf4; --muted:#9fb0c0; --line:#3b4a5a;
+    --band:#1a212a; --band-line:#2c3846;
+    --accent:#5cb3e6; --accent2:#b795e8; --accent3:#5cc994; --warn:#e8a15c;
+    --code-bg:#1a212a;
+  }
+  body{
+    background:var(--bg); color:var(--fg); margin:0;
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding:40px 20px 72px;}
+  h1{font-size:26px; font-weight:650; margin:0 0 6px; letter-spacing:-.01em;}
+  .sub{color:var(--muted); margin:0 0 36px; font-size:15px;}
+  h2{font-size:18px; font-weight:620; margin:44px 0 4px;}
+  h2 + p{color:var(--muted); margin:0 0 18px; font-size:14.5px;}
+  figure{margin:0 0 8px;}
+  svg{width:100%; height:auto; display:block;}
+  figcaption{color:var(--muted); font-size:13.5px; margin-top:10px;}
+  table{border-collapse:collapse; width:100%; font-size:14px; margin:14px 0 0;}
+  th,td{text-align:left; padding:7px 12px 7px 0; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{font-weight:620; color:var(--muted); font-size:12.5px; text-transform:uppercase; letter-spacing:.04em;}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px; font-size:13px;}
+  .scroll{overflow-x:auto;}
+</style>
+
+<div class="wrap">
+  <h1>CPE Architecture Advisor</h1>
+  <p class="sub">An engineer's request becomes a compliance-checked architecture and deployable CDK code, published to GitHub — on Bedrock AgentCore.</p>
+
+  <h2>Request flow</h2>
+  <p>What happens between an engineer's input and a pull request.</p>
+
+  <figure>
+    <svg viewBox="0 0 1120 640" role="img" aria-label="Three input kinds normalize into one analysis, which is checked against SCP, Wiz and Well-Architected controls, then designed, generated as CDK, compliance-checked with an auto-fix loop, and published to GitHub either as a new repo or a change PR.">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <polygon points="0,0 10,5 0,10" fill="currentColor"/>
+        </marker>
+        <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <polygon points="0,0 10,5 0,10" fill="var(--accent2)"/>
+        </marker>
+        <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <polygon points="0,0 10,5 0,10" fill="var(--accent)"/>
+        </marker>
+        <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <polygon points="0,0 10,5 0,10" fill="var(--accent3)"/>
+        </marker>
+      </defs>
+
+      <!-- ---------- INPUTS ---------- -->
+      <text x="20" y="26" font-size="12" font-weight="700" fill="var(--muted)" letter-spacing="1.2">INPUT</text>
+      <g font-size="12.5">
+        <rect x="20" y="40" width="182" height="52" rx="8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+        <text x="34" y="61" font-weight="600">1 · Text</text>
+        <text x="34" y="79" fill="var(--muted)" font-size="11.5">"a 3-tier app for HR"</text>
+
+        <rect x="20" y="104" width="182" height="52" rx="8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+        <text x="34" y="125" font-weight="600">2 · Diagram image</text>
+        <text x="34" y="143" fill="var(--muted)" font-size="11.5">base64 or s3:// URI</text>
+
+        <rect x="20" y="168" width="182" height="52" rx="8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+        <text x="34" y="189" font-weight="600">3 · Existing repo</text>
+        <text x="34" y="207" fill="var(--muted)" font-size="11.5">github.com/org/service</text>
+      </g>
+
+      <!-- arrows into normalizer -->
+      <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#a)">
+        <path d="M202 66 C 236 66, 240 118, 268 128"/>
+        <path d="M202 130 L 268 130"/>
+        <path d="M202 194 C 236 194, 240 142, 268 133"/>
+      </g>
+      <text x="212" y="112" font-size="10.5" fill="var(--muted)">vision</text>
+      <text x="206" y="216" font-size="10.5" fill="var(--muted)">GitHub MCP read</text>
+
+      <!-- normalizer -->
+      <rect x="268" y="104" width="150" height="54" rx="8" fill="var(--band)" stroke="var(--accent2)" stroke-width="1.6"/>
+      <text x="343" y="126" text-anchor="middle" font-size="12.5" font-weight="650">Analysis</text>
+      <text x="343" y="144" text-anchor="middle" font-size="11" fill="var(--muted)">one shape, any input</text>
+
+      <!-- ---------- CONTROLS ---------- -->
+      <text x="20" y="286" font-size="12" font-weight="700" fill="var(--accent)" letter-spacing="1.2">CONTROLS — fetched every run</text>
+      <g font-size="12" >
+        <rect x="20" y="300" width="182" height="44" rx="8" fill="none" stroke="var(--accent)" stroke-width="1.3"/>
+        <text x="34" y="320" font-weight="600">SCP policies</text>
+        <text x="34" y="336" fill="var(--muted)" font-size="11">org-scp-policies repo</text>
+
+        <rect x="20" y="354" width="182" height="44" rx="8" fill="none" stroke="var(--accent)" stroke-width="1.3"/>
+        <text x="34" y="374" font-weight="600">Wiz controls</text>
+        <text x="34" y="390" fill="var(--muted)" font-size="11">org-wiz-policies repo</text>
+
+        <rect x="20" y="408" width="182" height="44" rx="8" fill="none" stroke="var(--accent)" stroke-width="1.3"/>
+        <text x="34" y="428" font-weight="600">Well-Architected</text>
+        <text x="34" y="444" fill="var(--muted)" font-size="11">AWS Knowledge MCP</text>
+      </g>
+      <path d="M202 322 C 240 322, 250 340, 268 346" stroke="var(--accent)" stroke-width="1.3" fill="none" marker-end="url(#ac)"/>
+      <path d="M202 376 L 268 376" stroke="var(--accent)" stroke-width="1.3" fill="none" marker-end="url(#ac)"/>
+      <path d="M202 430 C 240 430, 250 412, 268 406" stroke="var(--accent)" stroke-width="1.3" fill="none" marker-end="url(#ac)"/>
+
+      <rect x="268" y="330" width="150" height="60" rx="8" fill="var(--band)" stroke="var(--accent)" stroke-width="1.6"/>
+      <text x="343" y="352" text-anchor="middle" font-size="12.5" font-weight="650">Controls block</text>
+      <text x="343" y="369" text-anchor="middle" font-size="10.5" fill="var(--muted)">compressed once,</text>
+      <text x="343" y="382" text-anchor="middle" font-size="10.5" fill="var(--muted)">cached, prompt-cached</text>
+
+      <!-- ---------- PIPELINE ---------- -->
+      <rect x="452" y="60" width="392" height="400" rx="12" fill="var(--band)" stroke="var(--band-line)" stroke-width="1.4"/>
+      <text x="472" y="88" font-size="12" font-weight="700" fill="var(--accent2)" letter-spacing="1.2">AGENT PIPELINE · LangGraph</text>
+
+      <g font-size="12.5">
+        <rect x="486" y="106" width="152" height="46" rx="8" fill="var(--bg)" stroke="var(--accent2)" stroke-width="1.4"/>
+        <text x="562" y="127" text-anchor="middle" font-weight="600">design</text>
+        <text x="562" y="143" text-anchor="middle" font-size="10.5" fill="var(--muted)">create or update</text>
+
+        <rect x="486" y="180" width="152" height="46" rx="8" fill="var(--bg)" stroke="var(--accent2)" stroke-width="1.4"/>
+        <text x="562" y="201" text-anchor="middle" font-weight="600">generate CDK</text>
+        <text x="562" y="217" text-anchor="middle" font-size="10.5" fill="var(--muted)">+ syntax gate</text>
+
+        <rect x="486" y="254" width="152" height="46" rx="8" fill="var(--bg)" stroke="var(--accent2)" stroke-width="1.4"/>
+        <text x="562" y="275" text-anchor="middle" font-weight="600">check</text>
+        <text x="562" y="291" text-anchor="middle" font-size="10.5" fill="var(--muted)">vs. every control</text>
+
+        <rect x="486" y="330" width="152" height="46" rx="8" fill="var(--bg)" stroke="var(--accent2)" stroke-width="1.4"/>
+        <text x="562" y="351" text-anchor="middle" font-weight="600">publish</text>
+        <text x="562" y="367" text-anchor="middle" font-size="10.5" fill="var(--muted)">GitHub MCP write</text>
+      </g>
+
+      <!-- vertical pipeline arrows -->
+      <g stroke="var(--accent2)" stroke-width="1.5" fill="none" marker-end="url(#ap)">
+        <line x1="562" y1="152" x2="562" y2="178"/>
+        <line x1="562" y1="226" x2="562" y2="252"/>
+        <line x1="562" y1="300" x2="562" y2="328"/>
+      </g>
+      <text x="572" y="318" font-size="10.5" fill="var(--muted)">clean</text>
+
+      <!-- fix loop -->
+      <path d="M638 268 C 700 268, 706 214, 700 196 C 694 178, 664 190, 642 196"
+            stroke="var(--warn)" stroke-width="1.5" fill="none" marker-end="url(#a)" color="var(--warn)"/>
+      <text x="666" y="248" font-size="10.5" fill="var(--warn)" font-weight="600">critical /</text>
+      <text x="666" y="261" font-size="10.5" fill="var(--warn)" font-weight="600">high → fix once</text>
+
+      <!-- inputs into pipeline -->
+      <path d="M418 131 C 450 131, 458 118, 484 124" stroke="var(--accent2)" stroke-width="1.4" fill="none" marker-end="url(#ap)"/>
+      <path d="M418 356 C 452 356, 448 210, 470 160 C 476 146, 480 136, 484 133"
+            stroke="var(--accent)" stroke-width="1.4" fill="none" marker-end="url(#ac)" stroke-dasharray="5 4"/>
+      <text x="424" y="252" font-size="10.5" fill="var(--accent)" transform="rotate(-72 424 252)">controls reach every stage</text>
+
+      <!-- ---------- OUTPUTS ---------- -->
+      <text x="892" y="88" font-size="12" font-weight="700" fill="var(--accent3)" letter-spacing="1.2">OUTPUT</text>
+      <g font-size="12.5">
+        <rect x="892" y="300" width="208" height="66" rx="8" fill="none" stroke="var(--accent3)" stroke-width="1.5"/>
+        <text x="908" y="322" font-weight="650">New private repo</text>
+        <text x="908" y="339" font-size="10.5" fill="var(--muted)">advisor-&lt;slug&gt; · when no</text>
+        <text x="908" y="352" font-size="10.5" fill="var(--muted)">repo was given</text>
+
+        <rect x="892" y="380" width="208" height="66" rx="8" fill="none" stroke="var(--accent3)" stroke-width="1.5"/>
+        <text x="908" y="402" font-weight="650">Change PR</text>
+        <text x="908" y="419" font-size="10.5" fill="var(--muted)">advisor/* branch on the</text>
+        <text x="908" y="432" font-size="10.5" fill="var(--muted)">repo that was given</text>
+      </g>
+      <path d="M638 348 C 700 348, 820 332, 890 332" stroke="var(--accent3)" stroke-width="1.5" fill="none" marker-end="url(#ag)"/>
+      <path d="M638 360 C 700 360, 820 408, 890 412" stroke="var(--accent3)" stroke-width="1.5" fill="none" marker-end="url(#ag)"/>
+
+      <rect x="892" y="180" width="208" height="98" rx="8" fill="var(--band)" stroke="var(--accent3)" stroke-width="1.3"/>
+      <text x="908" y="204" font-size="12" font-weight="650">Both contain</text>
+      <text x="908" y="226" font-size="11.5" fill="var(--muted)">docs/architecture.md</text>
+      <text x="908" y="243" font-size="11.5" fill="var(--muted)">— mermaid diagram</text>
+      <text x="908" y="262" font-size="11.5" fill="var(--muted)">cdk/app.py — deployable</text>
+
+      <!-- ---------- CROSS-CUTTING ---------- -->
+      <rect x="20" y="496" width="1080" height="120" rx="12" fill="none" stroke="var(--warn)" stroke-width="1.4" stroke-dasharray="6 4"/>
+      <text x="40" y="522" font-size="12" font-weight="700" fill="var(--warn)" letter-spacing="1.2">EVERY MODEL CALL AND TOOL CALL PASSES THROUGH</text>
+      <g font-size="11.5" fill="var(--muted)">
+        <text x="40" y="548" font-weight="650" fill="var(--fg)" font-size="12">Guardrail</text>
+        <text x="40" y="566">PII anonymised,</text>
+        <text x="40" y="581">prompt-attack filter</text>
+
+        <text x="238" y="548" font-weight="650" fill="var(--fg)" font-size="12">Tokenomics</text>
+        <text x="238" y="566">budget · routing ·</text>
+        <text x="238" y="581">caching · truncation</text>
+
+        <text x="436" y="548" font-weight="650" fill="var(--fg)" font-size="12">Resilience</text>
+        <text x="436" y="566">retry transient only,</text>
+        <text x="436" y="581">jittered backoff</text>
+
+        <text x="634" y="548" font-weight="650" fill="var(--fg)" font-size="12">Observability</text>
+        <text x="634" y="566">OTEL spans · EMF metrics ·</text>
+        <text x="634" y="581">JSON logs keyed by session</text>
+
+        <text x="892" y="548" font-weight="650" fill="var(--fg)" font-size="12">IAM</text>
+        <text x="892" y="566">two approved models,</text>
+        <text x="892" y="581">explicit deny on the rest</text>
+      </g>
+      <line x1="222" y1="536" x2="222" y2="592" stroke="var(--line)"/>
+      <line x1="420" y1="536" x2="420" y2="592" stroke="var(--line)"/>
+      <line x1="618" y1="536" x2="618" y2="592" stroke="var(--line)"/>
+      <line x1="876" y1="536" x2="876" y2="592" stroke="var(--line)"/>
+    </svg>
+    <figcaption>Three input kinds converge on one analysis shape, so a single evaluation pipeline serves all of them. Controls are fetched fresh each run and reach every stage. Only the publish step differs by input: a repo in means a change PR out; no repo means a new private repo.</figcaption>
+  </figure>
+
+  <h2>Deployed on AWS</h2>
+  <p>What the CDK stack creates, and where telemetry lands.</p>
+
+  <figure>
+    <svg viewBox="0 0 1120 470" role="img" aria-label="AgentCore Runtime holds the agent, invoked over IAM SigV4. It calls Bedrock models through a Guardrail, reads a GitHub token from Secrets Manager, caches in DynamoDB, and emits OTEL spans, EMF metrics and JSON logs to CloudWatch which drives a dashboard and four alarms via SNS.">
+      <defs>
+        <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <polygon points="0,0 10,5 0,10" fill="currentColor"/>
+        </marker>
+        <marker id="bw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <polygon points="0,0 10,5 0,10" fill="var(--warn)"/>
+        </marker>
+      </defs>
+
+      <!-- caller -->
+      <rect x="20" y="120" width="150" height="56" rx="8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <text x="95" y="143" text-anchor="middle" font-size="12.5" font-weight="600">Engineer / CI</text>
+      <text x="95" y="160" text-anchor="middle" font-size="10.5" fill="var(--muted)">invoke-agent-runtime</text>
+      <line x1="170" y1="148" x2="238" y2="148" stroke="currentColor" stroke-width="1.4" marker-end="url(#b)"/>
+      <text x="204" y="140" text-anchor="middle" font-size="10" fill="var(--muted)">SigV4</text>
+
+      <!-- runtime -->
+      <rect x="240" y="70" width="250" height="160" rx="10" fill="var(--band)" stroke="var(--accent2)" stroke-width="1.6"/>
+      <text x="258" y="96" font-size="12" font-weight="700" fill="var(--accent2)" letter-spacing="1.1">AGENTCORE RUNTIME</text>
+      <text x="258" y="120" font-size="12.5" font-weight="600">advisor agent</text>
+      <text x="258" y="139" font-size="11" fill="var(--muted)">managed Python 3.12,</text>
+      <text x="258" y="154" font-size="11" fill="var(--muted)">zip asset — no Docker</text>
+      <text x="258" y="177" font-size="11" fill="var(--muted)">launched under</text>
+      <text x="258" y="192" font-size="11" fill="var(--muted)">opentelemetry-instrument</text>
+      <text x="258" y="213" font-size="11" fill="var(--muted)">scales to zero</text>
+
+      <!-- right column: dependencies -->
+      <g font-size="12">
+        <rect x="560" y="40" width="200" height="48" rx="8" fill="none" stroke="var(--accent)" stroke-width="1.3"/>
+        <text x="576" y="60" font-weight="600">Bedrock models</text>
+        <text x="576" y="77" font-size="10.5" fill="var(--muted)">Sonnet + Haiku, via Guardrail</text>
+
+        <rect x="560" y="100" width="200" height="48" rx="8" fill="none" stroke="var(--accent)" stroke-width="1.3"/>
+        <text x="576" y="120" font-weight="600">Secrets Manager</text>
+        <text x="576" y="137" font-size="10.5" fill="var(--muted)">GitHub PAT (read at startup)</text>
+
+        <rect x="560" y="160" width="200" height="48" rx="8" fill="none" stroke="var(--accent)" stroke-width="1.3"/>
+        <text x="576" y="180" font-weight="600">DynamoDB</text>
+        <text x="576" y="197" font-size="10.5" fill="var(--muted)">run + controls cache, TTL</text>
+
+        <rect x="560" y="220" width="200" height="48" rx="8" fill="none" stroke="var(--accent)" stroke-width="1.3"/>
+        <text x="576" y="240" font-weight="600">MCP servers</text>
+        <text x="576" y="257" font-size="10.5" fill="var(--muted)">GitHub · AWS Knowledge</text>
+      </g>
+      <g stroke="var(--accent)" stroke-width="1.3" fill="none" marker-end="url(#ac)">
+        <path d="M490 110 C 524 110, 530 70, 558 66"/>
+        <path d="M490 130 L 558 126"/>
+        <path d="M490 158 C 524 158, 530 182, 558 184"/>
+        <path d="M490 186 C 524 186, 530 238, 558 242"/>
+      </g>
+
+      <!-- observability -->
+      <rect x="240" y="272" width="520" height="168" rx="10" fill="none" stroke="var(--warn)" stroke-width="1.5"/>
+      <text x="258" y="298" font-size="12" font-weight="700" fill="var(--warn)" letter-spacing="1.1">OBSERVABILITY</text>
+      <g font-size="11.5">
+        <text x="258" y="324" font-weight="640" font-size="12">OTEL spans</text>
+        <text x="258" y="341" fill="var(--muted)">per stage, with attributes</text>
+        <text x="258" y="372" font-weight="640" font-size="12">EMF metrics</text>
+        <text x="258" y="389" fill="var(--muted)">tokens · cost · latency ·</text>
+        <text x="258" y="404" fill="var(--muted)">violations · retries</text>
+        <text x="258" y="428" font-weight="640" font-size="12">JSON logs</text>
+
+        <text x="520" y="324" font-weight="640" font-size="12">keyed by</text>
+        <text x="520" y="341" fill="var(--muted)">session_id + request_id</text>
+        <text x="520" y="372" font-weight="640" font-size="12">no PutMetricData</text>
+        <text x="520" y="389" fill="var(--muted)">metrics ride inside log</text>
+        <text x="520" y="404" fill="var(--muted)">lines — zero added latency</text>
+      </g>
+      <path d="M366 230 L 366 270" stroke="var(--warn)" stroke-width="1.5" fill="none" marker-end="url(#bw)"/>
+
+      <!-- cloudwatch -->
+      <rect x="820" y="272" width="280" height="168" rx="10" fill="var(--band)" stroke="var(--warn)" stroke-width="1.6"/>
+      <text x="838" y="298" font-size="12" font-weight="700" fill="var(--warn)" letter-spacing="1.1">CLOUDWATCH</text>
+      <g font-size="11.5" fill="var(--muted)">
+        <text x="838" y="322" font-weight="640" font-size="12" fill="var(--fg)">GenAI Observability</text>
+        <text x="838" y="339">trace + span view</text>
+        <text x="838" y="364" font-weight="640" font-size="12" fill="var(--fg)">Dashboard</text>
+        <text x="838" y="381">runs · cost · p95 · violations</text>
+        <text x="838" y="406" font-weight="640" font-size="12" fill="var(--fg)">4 alarms → SNS email</text>
+        <text x="838" y="423">error rate · latency · spend · retries</text>
+      </g>
+      <line x1="760" y1="356" x2="818" y2="356" stroke="var(--warn)" stroke-width="1.5" marker-end="url(#bw)"/>
+
+      <!-- budget -->
+      <rect x="820" y="120" width="280" height="88" rx="10" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <text x="838" y="144" font-size="12" font-weight="640">AWS Budget</text>
+      <text x="838" y="163" font-size="11" fill="var(--muted)">monthly cap, email at 80% / 100%</text>
+      <text x="838" y="186" font-size="11" fill="var(--muted)">backstop under the hourly</text>
+      <text x="838" y="200" font-size="11" fill="var(--muted)">spend-velocity alarm</text>
+    </svg>
+    <figcaption>The agent runs as a zip-packaged managed runtime, so nothing needs Docker to deploy. Metrics travel as embedded-metric-format JSON inside log lines, which is why per-call cost and token accounting adds no API calls and no latency.</figcaption>
+  </figure>
+
+  <h2>What each signal answers</h2>
+  <p>Custom metrics in the <code>CPEArchitectureAdvisor</code> namespace.</p>
+
+  <div class="scroll">
+  <table>
+    <tr><th>Question</th><th>Signal</th><th>Alarm</th></tr>
+    <tr><td>Is it working?</td><td><code>Runs</code>, <code>RunFailures</code>, <code>StageErrors</code></td><td>error rate &gt; 5%</td></tr>
+    <tr><td>Is it getting slower?</td><td><code>StageLatency</code> p50/p95, <code>ToolLatency</code></td><td>p95 &gt; 120s</td></tr>
+    <tr><td>What is it costing?</td><td><code>RunCostUsd</code>, <code>ModelCostUsd</code> by tier, <code>RunTokens</code></td><td>hourly spend cap</td></tr>
+    <tr><td>Are the savings working?</td><td><code>RunCacheHits</code>, <code>PromptCacheHits</code></td><td>—</td></tr>
+    <tr><td>Is Bedrock throttling us?</td><td><code>Retries</code>, <code>RetriesExhausted</code></td><td>any exhaustion</td></tr>
+    <tr><td>Is the org drifting from policy?</td><td><code>Violations</code> by severity, <code>AutoFixes</code></td><td>—</td></tr>
+  </table>
+  </div>
+</div>

@@ -84,21 +84,18 @@ def compress_controls(docs: dict[str, str]) -> dict[str, str]:
     """Return {path: compact_text}; each unique doc version compressed once."""
     if not config.COMPRESS_CONTROLS:
         return docs
-    from advisor.model import make_llm, text_of
+    from advisor.model import chat  # metered fast-model call (tokenomics)
 
     out: dict[str, str] = {}
-    llm = None
     for path, content in docs.items():
         key = f"ctrl#{_sha(content)}"
         cached = CACHE.get(key)
         if cached:
             out[path] = cached
             continue
-        llm = llm or make_llm(fast=True, max_tokens=400)
         try:
-            compact = text_of(
-                llm.invoke([("system", COMPRESS_PROMPT), ("human", content)])
-            )
+            compact = chat([("system", COMPRESS_PROMPT), ("human", content)],
+                           fast=True, max_tokens=400)
             CACHE.put(key, compact, ttl_seconds=30 * 86400)
             out[path] = compact
         except Exception as e:  # noqa: BLE001 — never lose a control silently

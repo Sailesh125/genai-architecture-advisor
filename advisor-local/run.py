@@ -1,55 +1,60 @@
-"""CLI runner for the Architecture Advisor (local prototype).
+"""Local CLI (testing without AgentCore).
 
-Examples:
-    # end-to-end, opens a PR in $TARGET_REPO
-    python run.py "Serverless REST API for customer orders with PII storage"
-
-    # everything except GitHub publish — outputs land in ./out/
-    python run.py --dry-run "Static marketing website"
-
-    # skip Well-Architected lookups (offline / restricted network)
-    DISABLE_AWS_MCP=1 python run.py --dry-run "..."
+    python run.py --dry-run "3-tier architecture for an internal HR app"
+    python run.py --image diagram.png "review this design"
+    python run.py --repo https://github.com/Sailesh125/some-service "check it"
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import os
 import sys
 
 
 async def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("request", help="what to design, in plain English")
+    ap.add_argument("request", nargs="?", default="")
+    ap.add_argument("--image", help="path to an architecture diagram (png/jpg)")
+    ap.add_argument("--repo", help="existing GitHub repository URL")
     ap.add_argument("--dry-run", action="store_true",
-                    help="write outputs to ./out/ instead of opening a PR")
+                    help="write outputs to ./out/ instead of GitHub")
     args = ap.parse_args()
 
-    if not os.environ.get("GITHUB_TOKEN") and not (
-        os.environ.get("LOCAL_POLICY_DIR") and args.dry_run
-    ):
-        sys.exit("Set GITHUB_TOKEN (PAT with repo scope).")
     if os.environ.get("ADVISOR_PROVIDER", "anthropic") == "anthropic" \
             and not os.environ.get("ANTHROPIC_API_KEY"):
         sys.exit("Set ANTHROPIC_API_KEY (or ADVISOR_PROVIDER=bedrock).")
+    needs_github = not (os.environ.get("LOCAL_POLICY_DIR") and args.dry_run
+                        and not args.repo)
+    if needs_github and not os.environ.get("GITHUB_TOKEN"):
+        sys.exit("Set GITHUB_TOKEN (PAT with repo scope).")
 
-    from advisor import config
     from advisor import graph as g
+    from advisor import tokenomics
 
-    if config.LOCAL_POLICY_DIR and args.dry_run:
-        print("[mcp] skipped — LOCAL_POLICY_DIR set and --dry-run (no MCP needed)")
-    else:
+    if needs_github:
         from advisor.mcp_client import Toolbox
 
         g.TB = await Toolbox().load()
-    app = g.build_graph()
-    result = await app.ainvoke({"request": args.request, "dry_run": args.dry_run})
+    else:
+        print("[mcp] skipped — local dry-run needs no MCP")
+
+    state = {"request": args.request or "Design per attached input.",
+             "dry_run": args.dry_run}
+    if args.image:
+        with open(args.image, "rb") as f:
+            state["image_b64"] = base64.b64encode(f.read()).decode()
+    if args.repo:
+        state["repo_url"] = args.repo
+
+    result = await g.build_graph().ainvoke(state)
 
     print("\n" + "=" * 60)
     print("Design:", result.get("design", {}).get("title"))
-    print("Violations remaining:",
-          len(result.get("violations", [])), "(serious ones were auto-fixed once)")
+    print("Violations remaining:", len(result.get("violations", [])))
     print("Output:", result.get("pr_url"))
+    print("Tokenomics:", tokenomics.METER.summary())
 
 
 if __name__ == "__main__":

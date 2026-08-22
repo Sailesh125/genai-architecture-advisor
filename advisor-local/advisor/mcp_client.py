@@ -60,8 +60,20 @@ class Toolbox:
 
     @staticmethod
     async def call(tool, args: dict[str, Any]) -> str:
-        """Invoke a tool; normalize the result to a string."""
-        result = await tool.ainvoke(args)
+        """Invoke a tool with retries + telemetry; normalize result to string."""
+        import time
+
+        from advisor import observability as obs
+        from advisor.resilience import aretry
+
+        started = time.perf_counter()
+        try:
+            result = await aretry(lambda: tool.ainvoke(args),
+                                  op=f"mcp.{tool.name}")
+        finally:
+            obs.metric("ToolLatency", (time.perf_counter() - started) * 1000,
+                       "Milliseconds", tool=tool.name)
+        obs.metric("ToolCalls", 1, "Count", tool=tool.name)
         if isinstance(result, str):
             return result
         if isinstance(result, list):  # content blocks
@@ -72,52 +84,79 @@ class Toolbox:
 
 
 # ------------------------------------------------------------ github ops ---
-async def gh_read_dir(tb: Toolbox, repo: str, path: str) -> list[str]:
-    """List files in a repo directory; returns paths (best-effort parse)."""
+async def gh_read_dir(tb: Toolbox, repo: str, path: str, owner: str = "") -> list[str]:
+    """List files in a repo directory; returns paths (dirs end with '/')."""
     tool = tb.find("get_file_contents")
-    raw = await tb.call(tool, {"owner": config.GITHUB_OWNER, "repo": repo, "path": path + "/"})
+    raw = await tb.call(tool, {"owner": owner or config.GITHUB_OWNER,
+                               "repo": repo, "path": (path + "/") if path else "/"})
     names: list[str] = []
     try:
         data = json.loads(raw)
         entries = data if isinstance(data, list) else data.get("entries", [])
         for e in entries:
-            if isinstance(e, dict) and e.get("type") in ("file", "blob", None):
-                p = e.get("path") or e.get("name")
-                if p:
-                    names.append(p if "/" in p else f"{path}/{p}")
+            if not isinstance(e, dict):
+                continue
+            p = e.get("path") or e.get("name")
+            if not p:
+                continue
+            full = p if ("/" in p or not path) else f"{path}/{p}"
+            if e.get("type") == "dir":
+                full = full.rstrip("/") + "/"
+            names.append(full)
     except (json.JSONDecodeError, AttributeError):
         for line in raw.splitlines():  # fallback: one path per line
             line = line.strip().strip('",')
             if "." in line and " " not in line:
-                names.append(line if "/" in line else f"{path}/{line}")
+                names.append(line if ("/" in line or not path) else f"{path}/{line}")
     return names
 
 
-async def gh_read_file(tb: Toolbox, repo: str, path: str) -> str:
+async def gh_read_file(tb: Toolbox, repo: str, path: str, owner: str = "") -> str:
     tool = tb.find("get_file_contents")
-    return await tb.call(tool, {"owner": config.GITHUB_OWNER, "repo": repo, "path": path})
+    return await tb.call(tool, {"owner": owner or config.GITHUB_OWNER,
+                                "repo": repo, "path": path})
 
 
-async def gh_publish(
-    tb: Toolbox, branch: str, files: dict[str, str], title: str, body: str
-) -> str:
-    """Create branch, push files, open PR. Returns the PR URL/response text."""
-    owner, repo = config.GITHUB_OWNER, config.TARGET_REPO
-    await tb.call(
-        tb.find("create_branch"),
-        {"owner": owner, "repo": repo, "branch": branch,
-         "from_branch": config.TARGET_BASE_BRANCH},
+async def gh_create_repo(tb: Toolbox, name: str, description: str) -> str:
+    """Create a new private repo under the authenticated user; returns its URL."""
+    raw = await tb.call(
+        tb.find("create_repository"),
+        {"name": name, "description": description, "private": True,
+         "autoInit": True},
     )
+    try:
+        return json.loads(raw).get("html_url", f"https://github.com/{config.GITHUB_OWNER}/{name}")
+    except (json.JSONDecodeError, AttributeError):
+        return f"https://github.com/{config.GITHUB_OWNER}/{name}"
+
+
+async def gh_push_to_branch(
+    tb: Toolbox, owner: str, repo: str, branch: str,
+    files: dict[str, str], message: str, from_branch: str = "",
+) -> None:
+    """Create branch (if from_branch given) and push files to it."""
+    if from_branch:
+        await tb.call(
+            tb.find("create_branch"),
+            {"owner": owner, "repo": repo, "branch": branch,
+             "from_branch": from_branch},
+        )
     await tb.call(
         tb.find("push_files"),
         {"owner": owner, "repo": repo, "branch": branch,
          "files": [{"path": p, "content": c} for p, c in files.items()],
-         "message": title},
+         "message": message},
     )
+
+
+async def gh_open_pr(
+    tb: Toolbox, owner: str, repo: str, head: str, base: str,
+    title: str, body: str,
+) -> str:
     pr = await tb.call(
         tb.find("create_pull_request"),
         {"owner": owner, "repo": repo, "title": title, "body": body,
-         "head": branch, "base": config.TARGET_BASE_BRANCH},
+         "head": head, "base": base},
     )
     try:
         return json.loads(pr).get("html_url", pr[:300])

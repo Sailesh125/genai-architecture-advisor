@@ -40,6 +40,10 @@ LOCAL_POLICY_DIR = os.environ.get("LOCAL_POLICY_DIR", "")
 
 MAX_POLICY_FILES = int(os.environ.get("MAX_POLICY_FILES", "12"))
 
+# --- Bedrock Guardrail (PII masking etc.; created by the CDK stack) ---
+GUARDRAIL_ID = os.environ.get("GUARDRAIL_ID", "")
+GUARDRAIL_VERSION = os.environ.get("GUARDRAIL_VERSION", "")
+
 # --- Cost controls (all safe to leave off locally) ---
 # DynamoDB table for run-result + compressed-controls caching (set by CDK).
 CACHE_TABLE = os.environ.get("CACHE_TABLE", "")
